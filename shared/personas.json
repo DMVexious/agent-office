@@ -1,0 +1,27 @@
+{
+  "_note": "How each agent looks in the office. Top-level agents are keyed by kind. Subagents are keyed by their type: Claude Code's built-in Explore, Plan and general-purpose, or the name of one of your own agents. Your own agents can also set office-shirt, office-hair and office-accessory in their .md frontmatter; that wins over this file. Accessories: none, headset, glasses, cap, beanie, headphones, hardhat, beret, binoculars, bowtie, visor, bandana, crown.",
+  "colors": {
+    "red": "#e06666", "blue": "#5b8def", "green": "#6fcf8f", "yellow": "#f5d76e",
+    "purple": "#a98bf0", "orange": "#f5a65b", "pink": "#f09bc8", "cyan": "#5fd3f3",
+    "clay": "#e8875b", "amber": "#f5b544", "slate": "#8a94a6", "white": "#ece9f5",
+    "brown": "#6b4a3a", "black": "#2a2433", "blonde": "#e8c36a", "ginger": "#c8643a"
+  },
+  "agents": {
+    "claude-code":  { "title": "Claude Code",  "shirt": "clay",   "hair": "#3b2a20", "skin": "#f1c7a3", "accessory": "headphones" },
+    "command-code": { "title": "Command Code", "shirt": "green",  "hair": "#1f1b2e", "skin": "#c98e62", "accessory": "cap" },
+    "hermes":       { "title": "Hermes",       "shirt": "purple", "hair": "#d9d4e8", "skin": "#e9b98f", "accessory": "headset" },
+    "codex":        { "title": "Codex",        "shirt": "slate",  "hair": "#14121c", "skin": "#8d5a3b", "accessory": "beanie" },
+    "unknown":      { "title": "Agent",        "shirt": "slate",  "hair": "#14121c", "skin": "#e0b48c", "accessory": "none" }
+  },
+  "subagents": {
+    "Explore":         { "title": "Explorer", "shirt": "cyan",   "hair": "#5a3a22", "skin": "#f1c7a3", "accessory": "binoculars" },
+    "Plan":            { "title": "Planner",  "shirt": "blue",   "hair": "#2b2b3a", "skin": "#d9a07a", "accessory": "glasses" },
+    "general-purpose": { "title": "Helper",   "shirt": "yellow", "hair": "#7a4b2a", "skin": "#eec29b", "accessory": "cap" },
+    "statusline-setup":{ "title": "Fixer",    "shirt": "orange", "hair": "#3b2a20", "skin": "#c98e62", "accessory": "hardhat" },
+    "code-reviewer":   { "title": "Reviewer", "shirt": "red",    "hair": "#e8e2d0", "skin": "#f1c7a3", "accessory": "glasses" },
+    "test-runner":     { "title": "Tester",   "shirt": "orange", "hair": "#2b1d14", "skin": "#8d5a3b", "accessory": "hardhat" },
+    "docs-writer":     { "title": "Writer",   "shirt": "pink",   "hair": "#a0522d", "skin": "#f1c7a3", "accessory": "beret" },
+    "debugger":        { "title": "Debugger", "shirt": "green",  "hair": "#14121c", "skin": "#d9a07a", "accessory": "visor" },
+    "_default":        { "title": "Subagent", "shirt": "slate",  "hair": "#3b2a20", "skin": "#e0b48c", "accessory": "bandana" }
+  }
+}

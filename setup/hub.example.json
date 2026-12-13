@@ -1,0 +1,25 @@
+{
+  "_help": "Copied to ~/.agent-office/hub.json by setup/install.js. The hub reads it when it starts. See README: 'Alerts', 'Nightly recap on Telegram', 'Answer from the dashboard' and 'Office chatter'.",
+  "alerts": {
+    "windows": true,
+    "whenIdle": false
+  },
+  "telegram": {
+    "botToken": "",
+    "chatId": "",
+    "recapTime": "21:30",
+    "timeZone": "Asia/Shanghai",
+    "includeTitles": false
+  },
+  "webControl": {
+    "approvals": true,
+    "waitSeconds": 45,
+    "allowedHosts": []
+  },
+  "chatter": {
+    "enabled": true,
+    "match": "extensa|heretic",
+    "url": "",
+    "everySeconds": 40
+  }
+}

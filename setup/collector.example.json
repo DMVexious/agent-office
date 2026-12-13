@@ -1,0 +1,10 @@
+{
+  "hub": "http://127.0.0.1:7777",
+  "token": "",
+  "machine": "MSI",
+  "projectDirs": ["C:/Users/you/code/some-project-you-want-tracked-even-when-idle"],
+  "sendTitles": true,
+  "scanSeconds": 15,
+  "gitMinutes": 15,
+  "watchProcesses": []
+}

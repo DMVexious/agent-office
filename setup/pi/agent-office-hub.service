@@ -1,0 +1,15 @@
+# Optional: run the hub on the Pi instead of the MSI, so the dashboard is always up.
+# Then point the MSI's collector at http://<pi-tailscale-ip>:7777 instead.
+[Unit]
+Description=Agent Office hub and dashboard
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/env node %h/agent-office/hub/hub.js
+Environment=NODE_NO_WARNINGS=1 HOST=0.0.0.0
+EnvironmentFile=-%h/.agent-office/hub.env
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

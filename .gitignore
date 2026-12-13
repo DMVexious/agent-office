@@ -1,0 +1,11 @@
+# Your settings, keys and data live in ~/.agent-office, not here. These are kept out in case one ends up in this folder.
+node_modules/
+*.db
+*.db-*
+*.log
+*.pids
+hub.json
+collector.json
+control-key
+office.json
+.env

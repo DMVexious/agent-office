@@ -1,0 +1,14 @@
+{
+  "name": "agent-office",
+  "version": "0.2.0",
+  "description": "Tracks Claude Code, Command Code and Hermes sessions on your machines, with summaries, costs and a pixel-art office.",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "hub": "node hub/hub.js",
+    "collector": "node collector/collector.js",
+    "test": "node test/setup.js && node test/e2e.js",
+    "recap": "node hub/recap.js --preview"
+  }
+}

@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Office</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div style="display:flex;flex-direction:column;gap:6px">
+      <div class="pix" style="font-size:12px;letter-spacing:1px;color:var(--amber)" id="updated">Connecting…</div>
+      <h1 class="pix">Agent Office</h1>
+      <p class="sub">Every Claude Code, Command Code and Hermes session on your machines, in one place.</p>
+    </div>
+    <div class="chips" id="machines"></div>
+  </header>
+
+  <nav class="tabs" aria-label="Sections">
+    <a href="#office" data-tab="office">Office</a>
+    <a href="#stats" data-tab="stats">Stats and costs</a>
+    <a href="#projects" data-tab="projects">Projects</a>
+  </nav>
+
+  <!-- ============ OFFICE ============ -->
+  <div id="tab-office" class="tab">
+    <section class="row">
+      <div class="scene-box">
+        <div class="toolbar">
+          <span class="periods" id="zoom" aria-label="Office size"></span>
+          <div class="toolbar-right">
+            <span class="chatter-chip" id="chatterChip" hidden></span>
+            <button type="button" class="btn" id="editBtn" aria-pressed="false">Move furniture</button>
+            <button type="button" class="btn" id="customBtn" aria-expanded="false" aria-controls="custom">Decorate</button>
+          </div>
+        </div>
+        <div class="scene-scroll" id="sceneScroll"><div class="scene" id="scene" role="img" aria-label="Pixel office">
+          <div class="layer" id="sceneBase"></div>
+          <div class="layer" id="sceneLive"></div>
+        </div></div>
+        <div class="edit-hint" id="editHint" hidden>Drag anything with a dashed outline. On a keyboard, Tab to it and use the arrow keys. Press "Done moving" when you're finished.</div>
+        <div class="legend">
+          <div><span class="sw" style="background:var(--cyan)"></span>At the desk: working</div>
+          <div><span class="sw" style="background:var(--amber)"></span>Hand up: waiting on you</div>
+          <div><span class="sw" style="background:#4a4560"></span>Coffee: idle or between turns</div>
+          <div><span class="sw" style="background:var(--purple)"></span>Small helper by a desk: a subagent</div>
+        </div>
+
+        <div class="custom" id="custom" hidden>
+          <div class="card">
+            <h2>Room</h2>
+            <div class="field"><span class="muted">Theme</span><div class="periods" id="themeBtns"></div></div>
+            <div class="field"><span class="muted">Floor</span><div class="periods" id="floorBtns"></div></div>
+            <div class="field"><span class="muted">Furniture and decorations</span><div class="toggles" id="decoBtns"></div></div>
+            <button type="button" class="btn quiet" id="resetPos">Put furniture back where it started</button>
+          </div>
+          <div class="card">
+            <h2>Workers</h2>
+            <div class="toggles" id="agentBtns"></div>
+            <div class="field"><span class="muted">Shirt</span><div class="swatches" id="shirtBtns"></div></div>
+            <div class="field"><span class="muted">On their head</span><div class="toggles" id="accBtns"></div></div>
+            <button type="button" class="btn quiet" id="resetLook">Back to the usual look</button>
+          </div>
+          <p class="muted save-note" id="saveNote"></p>
+        </div>
+      </div>
+      <aside>
+        <div class="card asks" id="asksCard" hidden>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+            <h2 class="pix">Waiting on you</h2><span class="badge unfinished" id="asksCount"></span>
+          </div>
+          <div id="asksList" class="asks-list"></div>
+        </div>
+        <div class="card" id="keyCard" hidden>
+          <h2>Answer from this screen</h2>
+          <p class="muted" style="margin:0;font-size:13px;line-height:1.5">On a phone or another computer, paste the control key once. It's in <code>~/.agent-office/control-key</code> on the MSI.</p>
+          <form id="keyForm" class="keyform"><label for="keyInput" class="muted" style="font-size:13px">Control key</label>
+            <input id="keyInput" type="password" autocomplete="off" spellcheck="false"><button class="btn" type="submit">Save key</button></form>
+          <p class="muted" id="keyNote" style="margin:0;font-size:13px"></p>
+        </div>
+        <div class="card">
+          <h2 class="pix">On shift now</h2>
+          <div style="overflow-x:auto"><table>
+            <thead><tr><th style="width:56%">Worker</th><th style="width:28%">State</th><th style="width:16%;text-align:right">For</th></tr></thead>
+            <tbody id="shift"></tbody>
+          </table></div>
+        </div>
+        <div class="card" style="gap:6px">
+          <div class="pix muted" style="font-size:12px">Today so far</div>
+          <div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap"><span class="big" id="todayTok">0 tokens</span><span style="font-size:20px;color:var(--cyan)" id="todayCost"></span></div>
+          <p class="muted" style="margin:0;font-size:13px;line-height:1.45">On a Pro plan this is what the same work would cost on the API, not what you pay. <a href="#stats">See stats and costs</a></p>
+        </div>
+      </aside>
+    </section>
+  </div>
+
+  <!-- ============ STATS ============ -->
+  <div id="tab-stats" class="tab" hidden>
+    <section class="card" style="padding:22px;gap:20px">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:14px">
+        <div><h2 class="pix" style="font-size:20px">Progress</h2><div class="muted" style="font-size:14px" id="periodName"></div></div>
+        <div class="periods" role="group" aria-label="Time range" id="periods"></div>
+      </div>
+      <div class="stats" id="stats"></div>
+      <div class="row" style="gap:20px">
+        <div style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:10px">
+          <div class="muted" style="font-size:13px" id="unit">Tokens</div>
+          <div style="overflow-x:auto"><div class="bars" id="bars"></div><div class="labels" id="labels"></div></div>
+        </div>
+        <div style="flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:18px">
+          <div class="split"><div class="muted" style="font-size:13px">By project</div><div id="byProject" class="split"></div></div>
+          <div class="split"><div class="muted" style="font-size:13px">By agent</div><div id="byAgent" class="split"></div></div>
+          <div class="split"><div class="muted" style="font-size:13px">By model</div><div id="byModel" class="split"></div></div>
+        </div>
+      </div>
+      <div class="recap"><div class="pix" style="font-size:12px;color:var(--amber)">Recap</div><p id="recap"></p></div>
+    </section>
+    <p class="muted" style="margin:0;font-size:13px;line-height:1.5">Costs are API-equivalent estimates from token counts and the prices in shared/prices.json. Hermes on a non-Claude model shows tokens only. The installer has Claude Code keep transcripts for a year (its default is 30 days), so history from before that may be short.</p>
+  </div>
+
+  <!-- ============ PROJECTS ============ -->
+  <div id="tab-projects" class="tab" hidden>
+    <section style="display:flex;flex-direction:column;gap:14px">
+      <h2 class="pix" style="font-size:20px">Projects</h2>
+      <div class="projects" id="projects"></div>
+    </section>
+  </div>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
