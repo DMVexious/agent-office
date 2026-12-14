@@ -22,6 +22,11 @@
     "test-runner":     { "title": "Tester",   "shirt": "orange", "hair": "#2b1d14", "skin": "#8d5a3b", "accessory": "hardhat" },
     "docs-writer":     { "title": "Writer",   "shirt": "pink",   "hair": "#a0522d", "skin": "#f1c7a3", "accessory": "beret" },
     "debugger":        { "title": "Debugger", "shirt": "green",  "hair": "#14121c", "skin": "#d9a07a", "accessory": "visor" },
+    "tyrone":          { "title": "Helper",   "shirt": "green",  "hair": "#14121c", "skin": "#d9a07a", "accessory": "cap" },
+    "programmer":      { "title": "Programmer", "shirt": "blue",  "hair": "#2b2b3a", "skin": "#d9a07a", "accessory": "headset" },
+    "writer":          { "title": "Writer",   "shirt": "purple", "hair": "#7a4b2a", "skin": "#eec29b", "accessory": "glasses" },
+    "brainstormer":    { "title": "Brainstormer", "shirt": "yellow", "hair": "#7a4b2a", "skin": "#eec29b", "accessory": "bowtie" },
+    "project-manager": { "title": "Project Manager", "shirt": "clay", "hair": "#3b2a20", "skin": "#f1c7a3", "accessory": "crown" },
     "_default":        { "title": "Subagent", "shirt": "slate",  "hair": "#3b2a20", "skin": "#e0b48c", "accessory": "bandana" }
   }
 }

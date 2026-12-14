@@ -29,12 +29,17 @@ const nightly = makeRecap({ db, cfg: hubCfg.telegram || {}, log });
 const control = makeControl({ cfg: hubCfg.webControl || {}, dir: HOME_DIR, log,
   onChange: (what) => (what === 'asks' ? broadcast() : sse('office', control.getOffice())) });
 const chatter = makeChatter({ cfg: hubCfg.chatter || {}, log, emit: (c) => sse('chatter', c),
-  workers: () => live().workers.map((w) => ({ id: w.id, name: personas.agents[w.agent]?.title || w.agent, state: w.state, tool: w.tool, project: w.project })) });
+  workers: () => live().workers.map((w) => ({ id: w.id, name: personas.subagents?.[w.role]?.title || personas.agents[w.agent]?.title || w.agent, state: w.state, tool: w.tool, project: w.project,
+    detail: w.detail, since: w.since, helpers: w.subagents.filter((s) => s.state === 'working').map((s) => personas.subagents?.[s.type]?.title || s.type || 'a helper') })) });
 const now = () => Date.now();
 const MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 
 // ---------- ingest ----------
+db.exec(`CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT)`);
 const q = {
+  // A main session started as one of your own agents (--agent, or "agent" in settings) is shown by that agent's name.
+  roleSet: db.prepare(`INSERT INTO kv VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`),
+  roleGet: db.prepare(`SELECT value FROM kv WHERE key = ?`),
   machine: db.prepare(`INSERT INTO machines (id, os, last_seen) VALUES (?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET os = coalesce(excluded.os, os), last_seen = excluded.last_seen`),
   session: db.prepare(`INSERT INTO sessions (id, agent, machine, project_id, cwd, title, started_at, last_at, model)
@@ -63,6 +68,8 @@ const q = {
   subTool: db.prepare(`UPDATE subagents SET tool = ?, state = 'working', updated_at = ? WHERE agent_id = ?`),
   subStop: db.prepare(`UPDATE subagents SET state = 'done', ended_at = ?, updated_at = ? WHERE agent_id = ?`),
   sessionEnd: db.prepare(`UPDATE sessions SET ended_at = ? WHERE id = ?`),
+  // A session that fires SessionEnd can still be running (resume, compaction, a window reopened): any later hook event brings it back.
+  reopen: db.prepare(`UPDATE sessions SET ended_at = NULL WHERE id = ? AND ended_at IS NOT NULL`),
   snapshot: db.prepare(`INSERT INTO projects (id, machine, path, name, branch, dirty, ahead, todos, last_commit_at, last_commit_msg, snapshot_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET branch = excluded.branch, dirty = excluded.dirty, ahead = excluded.ahead, todos = excluded.todos,
@@ -102,7 +109,9 @@ function ingestHook({ machine, event: h }) {
   const agent = h.agent || 'claude-code';
   const pid = touchSession({ id: sid, agent, cwd: h.cwd, project_name: h.project_name, title: h.title, ts }, machine);
   const ev = h.hook_event_name;
+  if (ev !== 'SessionEnd') q.reopen.run(sid);
   const inSub = Boolean(h.agent_id);
+  if (!inSub && h.agent_type) q.roleSet.run(`role:${sid}`, String(h.agent_type));
   const setLive = (state, detail = null, tool = null) => {
     const before = q.liveGet.get(sid)?.state || null;
     q.live.run(sid, state, detail, tool, ts);
@@ -111,6 +120,9 @@ function ingestHook({ machine, event: h }) {
       catch (err) { log('alert failed:', err.message); }
     }
   };
+
+  // Only an idle (or unknown) session flips to working: a subagent event must not wipe the tool name or hide a permission wait.
+  const wake = () => { const st = q.liveGet.get(sid)?.state; if (!st || st === 'idle') setLive('working', 'thinking'); };
 
   switch (ev) {
     case 'SessionStart': setLive('idle', h.source || 'started'); break;
@@ -129,8 +141,12 @@ function ingestHook({ machine, event: h }) {
     case 'Stop': setLive('idle', 'finished a turn'); break;
     case 'SubagentStart':
       if (h.agent_type) q.subStart.run(h.agent_id, sid, h.agent_type, ts, ts); // empty type = Claude Code's own internal helper
+      wake(); // a subagent means the main session is busy, even with no prompt or tool event
       break;
-    case 'SubagentStop': if (h.agent_id) q.subStop.run(ts, ts, h.agent_id); break;
+    case 'SubagentStop':
+      if (h.agent_id) q.subStop.run(ts, ts, h.agent_id);
+      wake(); // main session is still running after the subagent returns
+      break;
     case 'SessionEnd': setLive('ended', h.reason || 'ended'); q.sessionEnd.run(ts, sid); break;
     case 'Activity': setLive(h.state || 'working', h.detail || null, h.tool || null); break; // from collectors for agents without hooks
     default: break;
@@ -248,7 +264,7 @@ function live() {
     // Command Code has no session-end signal: leave the office after 30 quiet minutes,
     // going by its last real message (older collectors stamped idle reports with the scan time).
     if (r.agent === 'command-code' && state === 'idle' && t - (r.last_use ?? r.updated_at ?? r.last_at) > 30 * MIN) return null;
-    return { id: r.id, agent: r.agent, machine: r.machine, project: r.project, title: r.title, model: r.model, state,
+    return { id: r.id, agent: r.agent, role: q.roleGet.get(`role:${r.id}`)?.value || null, machine: r.machine, project: r.project, title: r.title, model: r.model, state,
       detail: r.detail, tool: r.tool, since: r.updated_at || r.last_at,
       subagents: subs.filter((s) => s.session_id === r.id).map((s) => ({ id: s.agent_id, type: s.type, state: s.state, tool: s.tool })) };
   }).filter(Boolean);
@@ -347,6 +363,17 @@ const server = createServer(async (req, res) => {
     if (url.pathname === '/api/personas') return send(res, 200, personasView());
     if (url.pathname === '/api/control') {
       return send(res, 200, { canControl: control.canRead(req), approvals: control.enabled, waitSeconds: control.waitMs / 1000, watching: control.watching(), chatter: chatter.status() });
+    }
+    if (url.pathname === '/api/ask' && req.method === 'POST') { // click a worker on the dashboard and ask it something
+      if (!control.canRead(req)) return send(res, 403, { error: control.why(req) });
+      const { worker, question } = await readBody(req);
+      const q = String(question || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+      if (!worker || !q) return send(res, 400, { error: 'pick a worker and type a question' });
+      try {
+        const text = await chatter.ask(String(worker), q);
+        sse('chatter', { worker: String(worker), text, at: now() });
+        return send(res, 200, { text });
+      } catch (err) { return send(res, 503, { error: err.message }); }
     }
     if (url.pathname === '/api/office') {
       if (req.method === 'PUT') {

@@ -37,11 +37,11 @@ export function makeChatter({ cfg = {}, log = () => {}, workers = () => [], emit
     found = null;
   }
 
-  const clean = (s) => {
+  const clean = (s, max = 120) => {
     let t = String(s || '').replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/<\/?think>/gi, '');
     t = t.split('\n').map((l) => l.trim()).find(Boolean) || '';
     t = t.replace(/^[A-Za-z .-]{1,30}:\s+/, '').replace(/^["'*“”]+|["'*“”]+$/g, '').replace(/\s+/g, ' ').trim();
-    if (t.length > 120) t = t.slice(0, 117).replace(/\s+\S*$/, '') + '…';
+    if (t.length > max) t = t.slice(0, max - 3).replace(/\s+\S*$/, '') + '…';
     return t;
   };
 
@@ -76,11 +76,42 @@ export function makeChatter({ cfg = {}, log = () => {}, workers = () => [], emit
     } finally { busy = false; }
   }
 
+  // You clicked a worker and asked something. Same rule as small talk: the model only gets the worker's live status.
+  async function ask(id, question) {
+    if (!found) throw new Error('the chatty model is not running');
+    const ws = workers();
+    const w = ws.find((x) => x.id === id);
+    if (!w) throw new Error('that worker has left the office');
+    const mins = w.since ? Math.max(0, Math.round((Date.now() - w.since) / 60_000)) : null;
+    const facts = [
+      `Right now you are ${doing(w)}.`,
+      w.detail ? `Status line: ${w.detail}.` : '',
+      mins !== null ? `You have been in this state for about ${mins} minute${mins === 1 ? '' : 's'}.` : '',
+      w.helpers?.length ? `Helpers working for you: ${w.helpers.join(', ')}.` : '',
+      `Coworkers in the office: ${ws.filter((x) => x !== w).map((x) => x.name).slice(0, 5).join(', ') || 'nobody'}.`,
+    ].filter(Boolean).join(' ');
+    const res = await fetch(`${found.base}/v1/chat/completions`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(30_000),
+      body: JSON.stringify({
+        model: found.model, max_tokens: 90, temperature: 0.8, stream: false,
+        messages: [
+          { role: 'system', content: `You are ${w.name}, a worker in a cosy pixel-art office game. The boss just walked up and asked you something. Answer in character in one or two short sentences, under 35 words. Friendly, a bit funny, work-safe. Only use the facts given; never invent file names, code or task details. No quotes, no emoji.` },
+          { role: 'user', content: `Facts: ${facts}\nThe boss asks: ${question}` },
+        ],
+      }),
+    });
+    if (!res.ok) throw new Error(`the model said ${res.status}`);
+    const j = await res.json();
+    const text = clean(j.choices?.[0]?.message?.content ?? j.choices?.[0]?.text, 220);
+    if (!text) throw new Error('no answer came back');
+    return text;
+  }
+
   if (on) {
     probe().catch(() => {});
     setInterval(() => probe().catch(() => {}), 60_000).unref?.();
     const loop = () => setTimeout(async () => { await speak(); loop(); }, every * (0.6 + Math.random() * 0.8)).unref?.();
     loop();
   }
-  return { status: () => ({ on: Boolean(found), model: found?.model || null }), probe, speak };
+  return { status: () => ({ on: Boolean(found), model: found?.model || null }), probe, speak, ask };
 }

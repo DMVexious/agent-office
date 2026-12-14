@@ -35,26 +35,108 @@ function renderShift(live) {
   const order = { waiting: 0, working: 1, idle: 2 };
   const rows = [...live.workers].sort((a, b) => order[a.state] - order[b.state]);
   $('shift').innerHTML = rows.length ? rows.map((w) => {
-    const p = office.personaFor(w.agent);
+    const p = office.personaFor(w.agent, w.role);
     const state = { working: ['Working', 'var(--cyan)'], waiting: ['Waiting on you', 'var(--amber)'], idle: ['Break', 'var(--muted)'] }[w.state];
-    const subs = w.subagents.length ? ` · ${w.subagents.length} helper${w.subagents.length === 1 ? '' : 's'}` : '';
-    return `<tr><td>${esc(p.title)}${w.project ? ' · ' + esc(w.project) : ''}<br><span class="muted">${esc(w.machine)}${subs}</span></td><td style="color:${state[1]}">${state[0]}</td><td style="text-align:right">${ago(w.since)}</td></tr>`;
+    const subs = w.subagents.length ? `, ${w.subagents.length} helper${w.subagents.length === 1 ? '' : 's'}` : '';
+    return `<tr><td>${esc(p.title)}${w.project ? ' on ' + esc(w.project) : ''}<br><span class="muted">${esc(w.machine)}${subs}</span></td><td style="color:${state[1]}">${state[0]}</td><td style="text-align:right">${ago(w.since)}</td></tr>`;
   }).join('') : `<tr><td colspan="3" class="muted">No sessions in the last two hours.</td></tr>`;
   $('todayTok').textContent = `${fmtTok(live.today.tokens)} tokens`;
   $('todayCost').textContent = live.today.cost ? `≈ ${fmtCost(live.today.cost)}` : '';
 }
 function renderMachines(live) {
-  $('machines').innerHTML = live.machines.map((m) => `<div class="chip"><span class="dot ${m.online ? 'on' : ''}"></span>${esc(m.id)} · ${m.online ? 'online' : 'offline'}</div>`).join('') +
-    `<div class="chip dashed">Claude Duet · no data source yet</div>`;
-  $('updated').textContent = `Live · updated ${new Date(live.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+  $('machines').innerHTML = live.machines.map((m) => `<div class="chip"><span class="dot ${m.online ? 'on' : ''}"></span>${esc(m.id)} ${m.online ? 'online' : 'offline'}</div>`).join('');
+  $('updated').textContent = `Updated ${new Date(live.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
 }
 let lastAsks = 0;
 function renderLive(live) {
+  const focused = document.activeElement?.closest?.('#sceneBase [data-worker]')?.dataset.worker;
   office.setChatter(live.chatter);
   office.render(live);
+  if (focused) document.querySelector(`#sceneBase [data-worker="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true }); // re-render replaces the desks
   renderShift(live); renderMachines(live);
+  lastLive = live;
+  if (talk.id && !live.workers.some((w) => w.id === talk.id)) closeTalk(); // they left the office
   if ((live.asks || 0) !== lastAsks) { lastAsks = live.asks || 0; loadAsks(); }
 }
+
+// ---------- talk to a worker: click it, pick a question, the local chatty model answers in character ----------
+let lastLive = null;
+const talk = { id: null, typing: null, asking: false };
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+function statusLine(w) {
+  const where = w.project ? ` on ${w.project}` : '';
+  if (w.state === 'waiting') return `Waiting on you${where}. I need an answer before I can go on.`;
+  if (w.state === 'working') return `Working${where}${w.tool ? `, using ${w.tool}` : ''}.`;
+  return `On a break${where ? ` from ${w.project}` : ''}.`;
+}
+function sayInBox(text, thinking = false) {
+  const line = $('talkLine');
+  clearInterval(talk.typing);
+  line.classList.toggle('thinking', thinking);
+  if (thinking || reduceMotion.matches) { line.textContent = text; return; }
+  let i = 0; line.textContent = '';
+  talk.typing = setInterval(() => { line.textContent = text.slice(0, ++i); if (i >= text.length) clearInterval(talk.typing); }, 18);
+}
+function openTalk(id) {
+  const w = lastLive?.workers.find((x) => x.id === id);
+  const el = document.querySelector(`#scene [data-worker="${CSS.escape(id)}"]:not(.say)`);
+  if (!w || !el) return;
+  if (talk.id && talk.id !== id) office.hold(talk.id, false);
+  talk.id = id;
+  office.hold(id, true);
+  const p = office.personaFor(w.agent, w.role);
+  const box = $('talk');
+  box.style.setProperty('--plate', p.shirt);
+  $('talkName').textContent = p.title;
+  box.hidden = false;
+  // Above the worker if there's room, otherwise below (desks sit near the wall).
+  const scene = $('scene'), ex = parseFloat(el.style.left) || el.offsetLeft, ey = parseFloat(el.style.top) || el.offsetTop;
+  const ew = el.offsetWidth, bh = box.offsetHeight, bw = box.offsetWidth;
+  const above = ey - bh - 18 > 4;
+  const left = Math.max(8, Math.min(ex + ew / 2 - 40, scene.clientWidth - bw - 8));
+  box.classList.toggle('above', above); box.classList.toggle('below', !above);
+  box.style.left = `${left}px`;
+  box.style.top = `${above ? ey - bh - 18 : ey + el.offsetHeight + 62}px`; // below: clear the name tag under the desk
+  box.style.setProperty('--tail', `${Math.max(14, Math.min(bw - 34, ex + ew / 2 - left - 9))}px`);
+  sayInBox(lastLive.chatter?.on ? statusLine(w) : `${statusLine(w)} (The chatty model is off, so I can't answer questions right now.)`);
+  $('talkText').value = '';
+  box.querySelector('.talk-choices button').focus();
+}
+function closeTalk() {
+  if (!talk.id) return;
+  const id = talk.id;
+  office.hold(id, false);
+  talk.id = null; clearInterval(talk.typing);
+  $('talk').hidden = true;
+  document.querySelector(`#scene [data-worker="${CSS.escape(id)}"]:not(.say)`)?.focus({ preventScroll: true });
+}
+async function askTalk(question) {
+  const q = question.trim();
+  if (!talk.id || !q || talk.asking) return;
+  talk.asking = true;
+  sayInBox('', true);
+  try {
+    const r = await api('/api/ask', { method: 'POST', body: JSON.stringify({ worker: talk.id, question: q }) });
+    const j = await r.json();
+    sayInBox(r.ok ? j.text : `I can't answer right now: ${j.error}.`);
+    if (r.ok) $('talkText').value = '';
+  } catch { sayInBox("I can't answer right now: the hub isn't reachable."); }
+  talk.asking = false;
+}
+$('talkAsk').addEventListener('submit', (e) => { e.preventDefault(); askTalk($('talkText').value); });
+$('talk').addEventListener('click', (e) => { const q = e.target.closest('[data-q]')?.dataset.q; if (q) askTalk(q); });
+$('talkClose').addEventListener('click', closeTalk);
+$('talk').addEventListener('keydown', (e) => { if (e.key === 'Escape') closeTalk(); });
+$('scene').addEventListener('click', (e) => {
+  if (office.editing || e.target.closest('#talk')) return;
+  const id = e.target.closest('[data-worker]:not(.say)')?.dataset.worker;
+  if (id) openTalk(id); else closeTalk();
+});
+$('scene').addEventListener('keydown', (e) => {
+  if (office.editing || (e.key !== 'Enter' && e.key !== ' ')) return;
+  const id = e.target.closest?.('[data-worker]:not(.say)')?.dataset.worker;
+  if (id && !e.target.closest('#talk')) { e.preventDefault(); openTalk(id); }
+});
 
 // ---------- answering permission requests from the web ----------
 const watchId = sessionStorage.getItem('ao-watch') || (() => {
@@ -145,7 +227,7 @@ function meterList(el, list, total, tint) {
   const top = list.slice(0, 6);
   $(el).innerHTML = top.length ? top.map((r) => {
     const pct = total ? Math.round((r.tokens / total) * 100) : 0;
-    return `<div style="display:flex;flex-direction:column;gap:4px"><div class="line"><span>${esc(r.name)}</span><span class="muted">${fmtTok(r.tokens)}${r.cost ? ' · ' + fmtCost(r.cost) : ''}</span></div><div class="meter"><div style="width:${pct}%;background:${tint(r)}"></div></div></div>`;
+    return `<div style="display:flex;flex-direction:column;gap:4px"><div class="line"><span>${esc(r.name)}</span><span class="muted">${fmtTok(r.tokens)}${r.cost ? ', ' + fmtCost(r.cost) : ''}</span></div><div class="meter"><div style="width:${pct}%;background:${tint(r)}"></div></div></div>`;
   }).join('') : '<div class="empty">Nothing yet.</div>';
 }
 async function loadSummary() {
@@ -167,7 +249,15 @@ async function loadSummary() {
   $('stats').innerHTML = stats.map(([l, v, sub, c]) => `<div class="stat"><div class="l">${l}</div><div class="v" style="color:${c || 'var(--text)'}">${esc(v)}</div><div class="s">${esc(sub)}</div></div>`).join('');
   const max = Math.max(1, ...s.buckets.map((b) => b.tokens));
   const last = s.buckets.length - 1;
-  $('bars').innerHTML = s.buckets.map((b, i) => `<div class="${b.tokens ? (i === last ? 'last' : '') : 'zero'}" style="height:${b.tokens ? Math.max(4, Math.round((b.tokens / max) * 170)) : 3}px" title="${esc(b.label)}: ${fmtTok(b.tokens)} tokens${b.cost ? ', ' + fmtCost(b.cost) : ''}"></div>`).join('');
+  const n = s.buckets.length, W = 1000, H = 220, pad = 16;
+  const xs = (i) => ((i + 0.5) / n) * W;
+  const ys = (v) => H - pad - (v / max) * (H - 2 * pad);
+  const pts = s.buckets.map((b, i) => [xs(i), ys(b.tokens)]);
+  const line = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
+  const area = `${line} L${xs(last).toFixed(1)} ${H} L${xs(0).toFixed(1)} ${H} Z`;
+  const hits = s.buckets.map((b, i) => `<rect x="${(i / n) * W}" y="0" width="${W / n}" height="${H}" fill="transparent"><title>${esc(b.label)}: ${fmtTok(b.tokens)} tokens${b.cost ? ', ' + fmtCost(b.cost) : ''}</title></rect>`).join('');
+  const dots = s.buckets.map((b, i) => (n <= 16 || i === last) ? `<span class="pt${i === last ? ' last' : ''}" style="left:${((i + 0.5) / n) * 100}%;top:${(pts[i][1] / H) * 100}%"></span>` : '').join('');
+  $('chart').innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Tokens over time"><path class="area" d="${area}"/><path class="ln" d="${line}"/>${hits}</svg>${dots}<span class="ymax">${fmtTok(max)}</span>`;
   const every = Math.ceil(s.buckets.length / 12);
   $('labels').innerHTML = s.buckets.map((b, i) => `<div>${i % every === 0 || i === last ? esc(b.label) : ''}</div>`).join('');
   meterList('byProject', s.byProject, t.tokens, () => 'var(--cyan)');
@@ -186,15 +276,18 @@ const STATUS = { active: 'Active', unfinished: 'Unfinished', stale: 'Stale', cle
 async function loadProjects() {
   const ps = await getJson('/api/projects');
   $('projects').innerHTML = ps.length ? ps.slice(0, 24).map((p) => {
-    const label = p.status === 'stale' && p.days_quiet != null ? `Stale · ${p.days_quiet} days` : STATUS[p.status];
+    const label = p.status === 'stale' && p.days_quiet != null ? `Stale, ${p.days_quiet} days` : STATUS[p.status];
     const facts = [
-      `${esc(p.machine)}${p.last_activity ? ` · last session ${ago(p.last_activity)} ago` : ''}`,
-      [p.branch ? `branch ${esc(p.branch)}` : '', esc(p.reason), p.todos ? `${p.todos} TODO/FIXME` : ''].filter(Boolean).join(' · '),
-    ];
+      esc(p.machine),
+      p.last_activity ? `last session ${ago(p.last_activity)} ago` : '',
+      p.branch ? `branch ${esc(p.branch)}` : '',
+      esc(p.reason),
+      p.todos ? `${p.todos} TODO/FIXME` : '',
+    ].filter(Boolean);
     return `<div class="card" style="gap:10px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="font-weight:600;font-size:16px;overflow-wrap:anywhere">${esc(p.name)}</span><span class="badge ${p.status}">${esc(label)}</span></div>
       <div class="muted" style="font-size:13px;line-height:1.5">${facts.join('<br>')}</div>
       ${p.last_commit_msg ? `<p style="margin:0;font-size:13px;line-height:1.5">Last commit: ${esc(p.last_commit_msg)}</p>` : ''}
-      ${p.tokens ? `<div class="muted" style="font-size:12px">${fmtTok(p.tokens)} tokens all time${p.cost ? ' · ' + fmtCost(p.cost) : ''}</div>` : ''}</div>`;
+      ${p.tokens ? `<div class="muted" style="font-size:12px">${fmtTok(p.tokens)} tokens all time${p.cost ? ', ' + fmtCost(p.cost) : ''}</div>` : ''}</div>`;
   }).join('') : '<div class="empty">Projects appear after the first session.</div>';
 }
 
@@ -212,7 +305,7 @@ loadAsks();
 const es = new EventSource('/api/stream');
 es.addEventListener('live', (e) => renderLive(JSON.parse(e.data)));
 es.addEventListener('office', (e) => office.applyRemote(JSON.parse(e.data)));
-es.addEventListener('chatter', (e) => office.say(JSON.parse(e.data)));
+es.addEventListener('chatter', (e) => { const c = JSON.parse(e.data); if (c.worker !== talk.id) office.say(c); }); // the one you're talking to answers in the dialog
 es.onerror = () => { $('updated').textContent = 'Hub not reachable, retrying…'; };
 setInterval(() => { if (tab === 'stats') loadSummary(); if (tab === 'projects') loadProjects(); }, 60_000);
 setInterval(async () => { P = await getJson('/api/personas'); office.setPersonas(P); }, 300_000);

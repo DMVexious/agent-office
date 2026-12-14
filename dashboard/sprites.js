@@ -2,6 +2,7 @@
 // Every worker is built from a persona: { shirt, hair, skin, accessory }.
 const R = (x, y, w, h, fill, cls = '') => `<rect${cls ? ` class="${cls}"` : ''} x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`;
 const svg = (w, h, scale, body, cls = '') => `<svg class="${cls}" width="${w * scale}" height="${h * scale}" viewBox="0 0 ${w} ${h}" shape-rendering="crispEdges" aria-hidden="true">${body}</svg>`;
+const RIM = '#120f0b';
 const DARK = '#1d1a28', INK = '#0e0c14', PANTS = '#2b2838', CHAIR = '#45405c';
 
 export const ACCESSORIES = ['none', 'headset', 'headphones', 'glasses', 'cap', 'beanie', 'hardhat', 'beret', 'binoculars', 'bowtie', 'visor', 'bandana', 'crown'];
@@ -71,7 +72,7 @@ export function desk(p, pose, { screen = 'code' } = {}) {
   s += R(16, 12, 2, 3, '#3a3650') + R(1, 15, 30, 2, '#9a6a45') + R(2, 17, 2, 12, '#6b4430') + R(28, 17, 2, 12, '#6b4430') + R(11, 14, 10, 1, '#c9c4d9');
   if (pose === 'empty') return s + R(11, 19, 10, 9, CHAIR) + R(15, 28, 2, 2, CHAIR);
   s += R(11, 21, 10, 7, CHAIR) + R(15, 28, 2, 2, CHAIR);
-  s += R(12, 18, 8, 7, shirt);
+  s += R(12, 18, 8, 7, shirt) + R(18, 18, 2, 7, shade(shirt, 0.78));
   if (!HAT_HIDES_HAIR.has(p.accessory)) s += R(13, 12, 6, 5, hair); else s += R(13, 13, 6, 4, hair);
   s += R(14, 17, 4, 1, skin);
   s += backAccessory(p.accessory, p);
@@ -83,10 +84,11 @@ export function desk(p, pose, { screen = 'code' } = {}) {
 // A standing worker, 14x28 units. mode: 'coffee' (mug), 'helper' (tablet, typing), 'done' (wave).
 export function standing(p, mode = 'coffee') {
   const { shirt, hair, skin } = p;
-  let body = '';
+  // a dark rim behind the figure so it reads against any floor
+  let body = R(3, 1, 8, 3, RIM) + R(3, 3, 8, 6, RIM) + R(2, 7, 10, 11, RIM) + R(0, 9, 4, 7, RIM) + R(10, 7, 4, 9, RIM) + R(3, 17, 4, 9, RIM) + R(7, 17, 4, 9, RIM);
   if (!HAT_HIDES_HAIR.has(p.accessory)) body += R(4, 2, 6, 2, hair); else body += R(4, 3, 6, 1, hair);
-  body += R(4, 4, 6, 4, skin) + R(5, 5, 1, 1, INK) + R(8, 5, 1, 1, INK);
-  body += R(3, 8, 8, 9, shirt);
+  body += R(4, 4, 6, 4, skin) + R(9, 4, 1, 4, shade(skin, 0.85)) + R(5, 5, 1, 1, INK) + R(8, 5, 1, 1, INK);
+  body += R(3, 8, 8, 9, shirt) + R(9, 8, 2, 9, shade(shirt, 0.78));
   let arms = '';
   if (mode === 'coffee') arms = R(11, 10, 2, 4, shirt) + R(11, 8, 3, 3, '#ece9f5') + R(1, 10, 2, 5, shirt);
   else if (mode === 'helper') arms = R(1, 10, 2, 4, shirt) + R(11, 10, 2, 4, shirt) + R(2, 12, 10, 4, '#3a3650') + R(3, 13, 8, 2, '#5fd3f3', 'flick') + R(5, 11, 2, 1, skin, 'tapL') + R(8, 11, 2, 1, skin, 'tapR');

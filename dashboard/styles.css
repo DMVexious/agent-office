@@ -46,6 +46,36 @@ h2 { margin: 0; font-size: 18px; }
 @keyframes walk { 50% { transform: translateY(-2px); } }
 .walker.left.moving svg { animation: walkL .32s steps(1) infinite; }
 @keyframes walkL { 0%, 100% { transform: scaleX(-1); } 50% { transform: scaleX(-1) translateY(-2px); } }
+
+/* Talking to a worker: an RPG-style dialog box in the scene, drawn like the signs and speech bubbles. */
+.walker { pointer-events: auto; cursor: pointer; }
+#sceneBase [data-worker] { cursor: pointer; }
+[data-worker]:focus-visible { outline: 3px solid var(--cyan); outline-offset: 3px; }
+.scene .talk { position: absolute; z-index: 950; width: 300px; padding: 20px 12px 10px; background: #ece9f5; color: #1d1a28;
+  border: 4px solid #1d1a28; box-shadow: 5px 5px 0 rgba(29, 26, 40, .55); font-size: 13px; line-height: 1.45; animation: pop .18s ease-out; }
+.scene .talk[hidden] { display: none; }
+.talk::after { content: ''; position: absolute; left: var(--tail, 28px); border: 9px solid transparent; }
+.talk.above::after { bottom: -15px; border-top-color: #1d1a28; border-bottom: 0; }
+.talk.below::after { top: -15px; border-bottom-color: #1d1a28; border-top: 0; }
+.talk-name { position: absolute; top: -16px; left: 10px; padding: 3px 9px; background: var(--plate, var(--cyan)); color: #1d1a28;
+  border: 3px solid #1d1a28; font-family: Silkscreen, monospace; font-size: 12px; line-height: 1.2; white-space: nowrap; }
+.talk.below .talk-name { left: auto; right: 40px; }
+.talk-x { position: absolute; top: 2px; right: 2px; width: 32px; height: 32px; padding: 0; border: 0; background: none; color: #1d1a28;
+  font-family: Silkscreen, monospace; font-size: 18px; line-height: 1; cursor: pointer; }
+.talk-line { margin: 0 24px 10px 0; min-height: 2.9em; }
+.talk-line.thinking::after { content: '...'; animation: dots 1s steps(4) infinite; display: inline-block; width: 0; overflow: hidden; vertical-align: bottom; }
+@keyframes dots { to { width: 1.4em; } }
+.talk-choices { list-style: none; margin: 0 0 8px; padding: 0; }
+.talk-choices button { display: block; width: 100%; min-height: 32px; padding: 4px 4px 4px 20px; position: relative; text-align: left;
+  border: 0; background: none; color: #1d1a28; font-family: Silkscreen, monospace; font-size: 12px; cursor: pointer; }
+.talk-choices button:hover::before, .talk-choices button:focus-visible::before { content: '▸'; position: absolute; left: 4px; }
+.talk-choices button:focus-visible, .talk-x:focus-visible, .talk-ask button:focus-visible { outline: 3px solid #5b8def; outline-offset: -3px; }
+.talk-ask { display: flex; align-items: center; gap: 6px; margin: 0; padding-top: 8px; border-top: 3px dashed #a39fb8; font-family: Silkscreen, monospace; }
+.talk-ask input { flex: 1; min-width: 0; min-height: 34px; padding: 0 4px; border: 0; background: none; color: #1d1a28; font-size: 13px; font-family: inherit; }
+@media (prefers-reduced-motion: reduce) { .scene .talk, .talk-line.thinking::after { animation: none; } .talk-line.thinking::after { width: 1.4em; } }
+.talk-ask input::placeholder { color: #6b6585; }
+.talk-ask input:focus-visible { outline: 2px solid #5b8def; }
+.talk-ask button { min-height: 34px; padding: 0 12px; border: 0; background: #1d1a28; color: #ece9f5; font-family: Silkscreen, monospace; font-size: 12px; cursor: pointer; }
 .walker .name { position: absolute; left: 50%; top: 116px; transform: translateX(-50%); font-size: 11px; line-height: 1.2; white-space: nowrap; color: var(--scene-muted); }
 .say { position: absolute; z-index: 900; max-width: 230px; width: max-content; padding: 7px 10px; background: #ece9f5; color: #1d1a28; border: 3px solid #1d1a28;
   font-size: 13px; line-height: 1.35; border-radius: 4px; animation: pop .25s ease-out; white-space: normal; }
@@ -159,3 +189,82 @@ code { font-size: 12px; background: var(--bg); padding: 2px 5px; border-radius: 
 .tick { animation: tick 4s steps(4) infinite; transform-box: view-box; transform-origin: 6.5px 6.5px; } @keyframes tick { to { transform: rotate(360deg); } }
 .flame { animation: blink .5s steps(1) infinite; }
 @media (prefers-reduced-motion: reduce) { .tick, .flame, .lights span { animation: none; } }
+
+
+/* ---- redesign: warm lamplight workshop (matches the public site) ---- */
+:root {
+  --bg:#15120e; --panel:#1c1812; --line:#332c22; --text:#efe6d4; --muted:#9b8f79;
+  --cyan:#8fc3a4; --amber:#e3a64b; --green:#8fbf7a; --purple:#b49ad0; --clay:#e8875b; --pink:#d88a9a;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+body { font-family: var(--sans); -webkit-font-smoothing: antialiased; }
+h1, h2, h1.pix, h2.pix { font-family: var(--serif); font-weight: 400; letter-spacing: 0; }
+h1.pix { font-size: 46px; }
+h2, h2.pix { font-size: 22px; }
+.wrap { gap: 40px; padding-top: 40px; max-width: 1600px; }
+#updated { font-family: var(--sans) !important; font-size: 13px !important; letter-spacing: 0 !important; color: var(--muted) !important; }
+.sub { max-width: 52ch; font-size: 16px; }
+.chips { gap: 14px; }
+.chip { background: none; border: 0; padding: 0; color: var(--muted); font-size: 14px; }
+.dot { width: 7px; height: 7px; }
+.tabs { border-bottom: 1px solid var(--line); gap: 22px; }
+.tabs a { font-family: var(--sans); font-weight: 500; font-size: 15px; padding: 0 2px; min-height: 46px; }
+.tabs a[aria-current="page"] { color: var(--text); border-bottom: 2px solid var(--amber); }
+.card { background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 24px 0 8px; gap: 14px; }
+.asks { border-top: 2px solid var(--amber); }
+.btn { background: transparent; border: 1px solid var(--line); border-radius: 8px; font-family: var(--sans); font-weight: 500; color: var(--text); }
+.btn:hover { border-color: var(--amber); }
+.btn.primary { background: var(--amber); border-color: var(--amber); color: #1a1409; }
+.btn[aria-pressed="true"], .btn[aria-expanded="true"] { background: #2a2318; border-color: var(--amber); color: var(--amber); }
+.periods button { font-family: var(--sans); font-size: 14px; background: transparent; border-radius: 8px; }
+.periods button[aria-pressed="true"] { background: #2a2318; border-color: var(--amber); color: var(--amber); }
+.toggles button { font-family: var(--sans); background: transparent; }
+.toggles button[aria-pressed="true"] { background: #2a2318; border-color: var(--amber); color: var(--amber); }
+.chatter-chip { background: none; border: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+.legend { gap: 24px; font-size: 14px; }
+.stat { background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 14px 0 0; }
+.stat .v { font-family: var(--serif); font-weight: 400; font-size: 30px; }
+.bars div { background: var(--cyan); opacity: .85; border-radius: 2px 2px 0 0; }
+.bars div.last { background: var(--amber); opacity: 1; }
+.recap { background: none; border: 0; border-left: 2px solid var(--amber); border-radius: 0; padding: 4px 0 4px 18px; }
+.recap p { font-family: var(--serif); font-size: 18px; line-height: 1.6; }
+.projects .card, .projects > * { background: none; }
+.badge { font-size: 12px; }
+th { font-weight: 500; }
+td { border-bottom-color: var(--line); }
+
+/* the scene: warm lamplight over the room, a soft vignette so the pixels sit in it */
+.scene { border-radius: 12px; border: 1px solid var(--line); overflow: hidden;
+  --wall:#3a2d22; --wall-edge:#22190f; --floor-a:#2b241c; --floor-b:#251f18; --sky:#1d1a2e; --star:#f0e3c2; --orb:#f3d9a0; --hill:#1f1a14;
+  --scene-text:#efe6d4; --scene-muted:#a9997f; --rug:#4a3a2b; --rug-edge:#6b5238; }
+.scene[data-theme="day"] { --wall:#e6d6bd; --wall-edge:#b79d78; --floor-a:#eadbc2; --floor-b:#e0cfb2; --scene-text:#2a2218; --scene-muted:#6b5c48; --rug:#d7c2a0; --rug-edge:#b79d78; }
+.scene::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 850;
+  background: radial-gradient(ellipse 70% 55% at 50% -5%, rgba(255, 196, 120, .16), transparent 70%),
+              radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, .42) 100%); }
+.sign { background: #efe6d4; border: 2px solid #6b5238; border-radius: 3px; }
+.sign b { font-family: var(--serif); font-size: 15px; font-weight: 600; }
+.tag { font-size: 13px; }
+.tag .who { font-family: var(--serif); font-size: 15px; }
+.tag .what br { content: ''; }
+#sceneBase .tag .what { white-space: nowrap; }
+.edit-hint { color: var(--amber); font-size: 14px; }
+
+/* the aside and footers read as notes, not cards */
+aside { gap: 0; }
+.custom .card { padding: 18px 0; }
+.custom { gap: 28px; }
+
+.badge:empty { display: none; }
+
+/* stats: a line chart across the full width, breakdowns in a row below it */
+.linechart { position: relative; height: 220px; border-bottom: 1px solid var(--line);
+  background: linear-gradient(var(--line), var(--line)) 0 0 / 100% 1px no-repeat, linear-gradient(var(--line), var(--line)) 0 50% / 100% 1px no-repeat; }
+.linechart svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.linechart .ln { fill: none; stroke: var(--cyan); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
+.linechart .area { fill: var(--cyan); opacity: .13; }
+.linechart .pt { position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: var(--cyan); border: 2px solid var(--bg); box-sizing: content-box; pointer-events: none; }
+.linechart .pt.last { background: var(--amber); }
+.linechart .ymax { position: absolute; left: 0; top: 4px; font-size: 11px; color: var(--muted); }
+.labels { min-width: 0; }
+.breakdowns { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 36px; }

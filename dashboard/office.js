@@ -38,9 +38,10 @@ export function createOffice({ api, getPersonas }) {
     const accent = color(p.accent || (shirt === color('cyan') ? 'amber' : 'cyan'));
     return { ...p, shirt, hair: color(p.hair), skin: color(p.skin), accent };
   }
-  function personaFor(agent) {
-    const base = P.agents?.[agent] || { ...(P.agents?.unknown || {}), title: agent };
-    const look = settings.looks?.[agent] || {};
+  function personaFor(agent, role) {
+    // A main session running as one of your agents (project-manager, brainstormer...) looks like that agent.
+    const base = (role && P.subagents?.[role]) || P.agents?.[agent] || { ...(P.agents?.unknown || {}), title: agent };
+    const look = (role && P.subagents?.[role] ? null : settings.looks?.[agent]) || {};
     return resolve({ ...base, ...(look.shirt ? { shirt: look.shirt } : {}), ...(look.accessory ? { accessory: look.accessory } : {}) });
   }
   const subPersonaFor = (type) => resolve(P.subagents?.[type] || { ...(P.subagents?._default || {}), title: type || 'Subagent' });
@@ -119,9 +120,9 @@ export function createOffice({ api, getPersonas }) {
 
       let dx = x + 24;
       ws.forEach((w, i) => {
-        const p = personaFor(w.agent);
+        const p = personaFor(w.agent, w.role);
         const pose = w.state === 'idle' ? 'empty' : w.state;
-        html += `<div class="desk" data-worker="${esc(w.id)}" style="left:${dx}px;top:${DESK_TOP}px;z-index:${10 + DESK_TOP + 120}" title="${esc(p.title)} · ${esc(w.project || '')}">${svgOf(32, 30, 4, desk(p, pose, { screen: w.agent === 'hermes' ? 'chat' : 'code' }))}</div>`;
+        html += `<div class="desk" data-worker="${esc(w.id)}" tabindex="0" role="button" aria-label="Talk to ${esc(p.title)}" style="left:${dx}px;top:${DESK_TOP}px;z-index:${10 + DESK_TOP + 120}" title="${esc(p.title)} · ${esc(w.project || '')}">${svgOf(32, 30, 4, desk(p, pose, { screen: w.agent === 'hermes' ? 'chat' : 'code' }))}</div>`;
         if (w.state === 'waiting') html += `<div class="bubble wait bob" style="left:${dx + 52}px;top:98px;z-index:600">?</div>`;
         else if (w.state === 'working' && w.tool) html += `<div class="bubble tool bob" style="left:${dx + 36}px;top:100px;z-index:600">${esc(String(w.tool).slice(0, 14))}</div>`;
         const helpers = w.subagents.slice(0, MAX_HELPERS);
@@ -132,20 +133,22 @@ export function createOffice({ api, getPersonas }) {
         });
         const extra = w.subagents.length - helpers.length;
         const subLine = w.subagents.length ? `<div class="subs">+ ${esc(w.subagents.slice(0, 3).map((s) => subPersonaFor(s.type).title).join(', '))}${extra > 0 ? ` and ${extra} more` : ''}</div>` : '';
-        const what = w.state === 'idle' ? `${w.project ? esc(w.project) + ' · ' : ''}${chatterOn ? 'taking a break' : 'on a coffee break'}`
-          : `${w.project ? esc(w.project) + ' · ' : ''}${esc(w.detail || (w.state === 'waiting' ? 'waiting on you' : 'working'))}`;
+        const what = w.state === 'idle' ? `${w.project ? esc(w.project) + '<br>' : ''}${chatterOn ? 'taking a break' : 'on a coffee break'}`
+          : `${w.project ? esc(w.project) + '<br>' : ''}${esc(w.detail || (w.state === 'waiting' ? 'waiting on you' : 'working'))}`;
         html += `<div class="tag" style="left:${dx - 8}px;width:${slots[i] - 8}px"><div class="who">${esc(p.title)}</div><div class="what ${w.state === 'waiting' ? 'wait' : ''}">${what}</div>${subLine}</div>`;
         aria.push(`${p.title} ${w.state === 'idle' ? 'on a break' : w.state}${w.project ? ' on ' + w.project : ''}${w.subagents.length ? ` with ${w.subagents.length} subagent(s)` : ''}`);
         dx += slots[i];
       });
       // Idle workers stand by the coffee when the chatty model is off; when it's on they walk around (see syncWalkers).
       if (!chatterOn) idle.forEach((w, i) => {
-        html += `<div data-worker="${esc(w.id)}" style="left:${x + 40 + i * 64}px;top:368px;z-index:${10 + 368 + 112}" title="${esc(personaFor(w.agent).title)}">${svgOf(14, 28, 4, standing(personaFor(w.agent), 'coffee'))}</div>`;
+        const p = personaFor(w.agent, w.role);
+        html += `<div data-worker="${esc(w.id)}" tabindex="0" role="button" aria-label="Talk to ${esc(p.title)}" style="left:${x + 40 + i * 64}px;top:368px;z-index:${10 + 368 + 112}" title="${esc(p.title)}">${svgOf(14, 28, 4, standing(p, 'coffee'))}</div>`;
       });
       if (!ws.length) html += `<div class="tag" style="left:${x + 24}px;top:180px;width:${Math.min(360, width - 48)}px"><div class="what">Nobody's in. Workers show up here when a session starts.</div></div>`;
       x += width;
       if (ri < machines.length - 1) { html += `<div class="divider" style="left:${x}px"></div>`; x += 12; }
     });
+
     scene.style.width = `${Math.max(x, 840)}px`;
     base.innerHTML = html;
     scene.setAttribute('aria-label', aria.length ? `Pixel office. ${aria.join('. ')}.` : 'Pixel office, nobody working right now.');
@@ -320,6 +323,7 @@ export function createOffice({ api, getPersonas }) {
   function stepWalker(id) {
     const wk = walkers.get(id);
     if (!wk) return;
+    if (wk.hold) { wk.timer = setTimeout(() => stepWalker(id), 1000); return; } // stands still while you talk to it
     const g = roomOf(wk.mid);
     if (g) {
       const nx = g.x + 20 + Math.random() * Math.max(40, g.w - 190);
@@ -342,7 +346,7 @@ export function createOffice({ api, getPersonas }) {
     const ids = new Set(want.map((w) => w.id));
     for (const [id, wk] of walkers) if (!ids.has(id)) { clearTimeout(wk.timer); clearTimeout(wk.stop); wk.el.remove(); walkers.delete(id); }
     want.forEach((w, i) => {
-      const p = personaFor(w.agent);
+      const p = personaFor(w.agent, w.role);
       let wk = walkers.get(w.id);
       const g = roomOf(w.machine);
       if (!g) return;
@@ -350,6 +354,8 @@ export function createOffice({ api, getPersonas }) {
         const el = document.createElement('div');
         el.className = 'walker';
         el.dataset.worker = w.id;
+        el.tabIndex = 0;
+        el.setAttribute('role', 'button');
         wk = { el, x: g.x + 40 + i * 64, y: 380, mid: w.machine };
         el.style.left = `${wk.x}px`; el.style.top = `${wk.y}px`;
         layer.appendChild(el);
@@ -363,6 +369,7 @@ export function createOffice({ api, getPersonas }) {
       if (wk.look !== look) {
         wk.look = look;
         wk.el.title = p.title;
+        wk.el.setAttribute('aria-label', `Talk to ${p.title}`);
         wk.el.innerHTML = `${svgOf(14, 28, 4, standing(p, 'coffee'))}<span class="name">${esc(p.title)}</span>`;
       }
     });
@@ -405,6 +412,7 @@ export function createOffice({ api, getPersonas }) {
     setChatter,
     say,
     setPersonas(p) { P = p; render(); renderCustom(); },
+    hold(id, on) { const wk = walkers.get(id); if (wk) wk.hold = on; },
     personaFor,
     get settings() { return settings; },
     get editing() { return editing; },
