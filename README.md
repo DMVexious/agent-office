@@ -6,7 +6,41 @@ A small app for your own machines that tracks your Claude Code, Command Code and
 - **Stats and costs tab, for 1 day, 3 days, 7 days, a month or a year:** tokens, API-equivalent cost, sessions, active hours, prompts and subagent runs, split by project, agent and model, with a short recap.
 - **Projects tab:** active, unfinished (uncommitted files or unpushed commits), stale, or clean, with TODO counts and the last commit.
 
+<p align="center"><img src="docs/images/office.png" alt="The office: two machines, workers at their desks, helpers beside a desk, and a coworker making small talk" width="100%"></p>
+
+<p align="center"><sub>The screenshots here use made-up demo sessions, not real work.</sub></p>
+
 It has no dependencies to install. You only need **Node.js 22.13 or newer**.
+
+## What it looks like
+
+### The office, alive
+
+Workers type while their session runs, raise a "?" when they need your OK, and walk off for a break when it is idle. Helpers (subagents) sit next to the desk that called them.
+
+<p align="center"><img src="docs/images/office-alive.gif" alt="Workers typing at desks, two helpers beside a desk, and idle workers wandering with small talk" width="100%"></p>
+
+### Click a worker and ask what it is doing
+
+When your local model is running, click any worker and ask. It answers in character from its live status only (state, tool, project folder name and its helpers), never from your prompts or code.
+
+<p align="center"><img src="docs/images/talk.gif" alt="Clicking a worker, picking a question, and the answer typing out in a dialog" width="80%"></p>
+
+### Answer permission questions from the dashboard
+
+<p align="center"><img src="docs/images/approvals.png" alt="A waiting-on-you card showing a Bash command with Allow once and Deny buttons" width="100%"></p>
+
+### Stats and costs
+
+<p align="center"><img src="docs/images/stats.png" alt="A line chart of tokens per day, a row of totals, and splits by project, agent and model" width="100%"></p>
+
+### Projects
+
+<p align="center"><img src="docs/images/projects.png" alt="A grid of projects marked active, unfinished or clean, with branch, TODO count and last commit" width="100%"></p>
+
+### Make it yours
+
+<p align="center"><img src="docs/images/decorate.png" alt="Theme, floor and furniture toggles, plus shirt colours and head accessories for each kind of worker" width="100%"></p>
 
 ## How it fits together
 
